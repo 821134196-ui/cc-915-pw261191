@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>本地模型发布门禁</title>
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">🚦 本地模型发布门禁</div>
+  <div class="route-badge" id="routeBadge">--</div>
+  <div class="verdict-badge" id="verdictBadge">未评估</div>
+  <button class="btn ghost" id="btnRefresh">刷新</button>
+  <button class="btn danger ghost" id="btnReset">重置全部数据</button>
+</header>
+
+<main class="grid">
+  <!-- 左列：场景与回放 -->
+  <section class="card span-2">
+    <h2>1. 候选模型 B 场景注入</h2>
+    <p class="hint">两个假模型输出质量与延迟不同。bias=分组偏差（b组答错）；slow=慢流（b组~480ms）；clean=质量相当延迟略高。</p>
+    <div class="row">
+      <div class="seg" id="scenarioSeg">
+        <button data-scenario="bias" class="seg-btn">分组偏差 bias</button>
+        <button data-scenario="slow" class="seg-btn">慢流 slow</button>
+        <button data-scenario="clean" class="seg-btn">干净 clean</button>
+      </div>
+    </div>
+    <div class="row fault-box">
+      <label class="chk"><input type="checkbox" id="faultPush"> 故障注入：路由配置推送失败</label>
+      <label class="chk"><input type="checkbox" id="faultReadback"> 故障注入：回读不一致（数据面未生效）</label>
+      <button class="btn" id="btnApplyFault">应用故障开关</button>
+    </div>
+  </section>
+
+  <section class="card span-2">
+    <h2>2. 影子回放（只记录，不影响响应）</h2>
+    <p class="hint">回放语料 24 条（a/b 各 12），每轮同时请求基线 A 与候选 B，B 的结果仅作为影子证据落库。</p>
+    <div class="row">
+      <label>回放轮数 <input type="number" id="rounds" value="1" min="1" max="5" style="width:80px"></label>
+      <button class="btn primary" id="btnReplay">▶ 执行影子回放</button>
+      <span id="replayMsg" class="msg"></span>
+    </div>
+    <div id="runList" class="run-list"></div>
+  </section>
+
+  <section class="card span-2">
+    <h2>3. 发布门禁评估</h2>
+    <p class="hint">样本量达标 <b>且</b> 质量、延迟两类指标全部在阈值内才批准；每条检查都保留证据。</p>
+    <div class="row">
+      <button class="btn primary" id="btnEvaluate">🔍 执行门禁评估</button>
+      <span id="gateSummary" class="msg"></span>
+    </div>
+    <table class="checks" id="checkTable">
+      <thead><tr><th>检查项</th><th>结果</th><th>证据</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </section>
+
+  <section class="card span-2">
+    <h2>4. 路由变更（shadow → canary → full）</h2>
+    <p class="hint">变更后用探针回读校验数据面；失败立即回退并审计为 failed，不会被标成已放量。</p>
+    <div class="row">
+      <button class="btn primary" id="btnAdvance">推进到下一阶段</button>
+      <button class="btn warn" id="btnRollback">回滚到 shadow</button>
+      <span id="rolloutMsg" class="msg"></span>
+    </div>
+    <div id="rolloutList" class="run-list"></div>
+  </section>
+
+  <!-- 右列：证据浏览器 -->
+  <section class="card span-3">
+    <h2>5. 回放证据浏览器</h2>
+    <div class="row filters">
+      <label>分组
+        <select id="filterGroup">
+          <option value="">全部</option><option value="a">a 组</option><option value="b">b 组</option>
+        </select>
+      </label>
+      <label class="chk"><input type="checkbox" id="filterBias"> 只看候选答错（偏差）</label>
+      <label class="chk"><input type="checkbox" id="filterSlow"> 只看慢流（候选延迟&gt;300ms）</label>
+      <span id="evidenceCount" class="hint"></span>
+    </div>
+    <div class="table-wrap">
+      <table class="evidence" id="evidenceTable">
+        <thead><tr>
+          <th>请求</th><th>分组</th>
+          <th>基线A 正确/延迟</th><th>候选B 正确/延迟</th><th>标记</th>
+        </tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <div id="detail" class="detail hidden"></div>
+  </section>
+</main>
+
+<script src="/app.js"></script>
+</body>
+</html>
